@@ -1,0 +1,89 @@
+{
+ "about": "Public sample files for the converter tests, fetched at pinned commits, never committed here. erlabpy-data (github.com/kmnhan/erlabpy-data, no licence file: used for testing only); arafune/arpes (PyARPES fork, GPL-3.0). The *_expected_* files are ERLabPy reference reads of the Scienta files.",
+ "files": [
+  {
+   "name": "f0001f_001.ibw",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/da30/f0001f_001.ibw",
+   "sha256": "52168350404a87182d5707c2729722fcf6ecc2251ae4f9b1b1393ac45691109a",
+   "bytes": 715510
+  },
+  {
+   "name": "f0003.pxt",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/da30/f0003.pxt",
+   "sha256": "f846d0f9004674a8089091bcd8ddab5278c67b4b3cffeece1c8721d8ecdd4ba7",
+   "bytes": 2095549
+  },
+  {
+   "name": "Sample0025.pxt",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/esm/Sample0025.pxt",
+   "sha256": "bf4ed9d1c75af0a6894cd2849b15477661f0e105b0ab77d1be2897c0a71b3102",
+   "bytes": 10411279
+  },
+  {
+   "name": "f_005_S001.pxt",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/merlin/f_005_S001.pxt",
+   "sha256": "92f2d7b379699ff049ff73cde2ab0ea1678722c4dab4687275e11faa2e8bc070",
+   "bytes": 6657778
+  },
+  {
+   "name": "lp.ibw",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/merlin/lp.ibw",
+   "sha256": "772287990598c5a21da04af998077025032448d7d0e12977744400179f12a400",
+   "bytes": 3518287
+  },
+  {
+   "name": "da30_expected_f0001f_001.h5",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/da30/expected/f0001f_001.h5",
+   "sha256": "86b2bb523bef2f1334072250de6779dd21fecc7eca3fea8e819cb1a0af9cdcad",
+   "bytes": 650255
+  },
+  {
+   "name": "da30_expected_f0003.h5",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/da30/expected/f0003.h5",
+   "sha256": "41e1b3da22139a255141f39d97b65698dfc7c189981706533342f4dcd30fa636",
+   "bytes": 1864326
+  },
+  {
+   "name": "esm_expected_Sample0025.h5",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/esm/expected/Sample0025.h5",
+   "sha256": "303e72d4c79e13d3fb1eefd959fb6c83cfe3fcf6e144305db46b6f023696a6b5",
+   "bytes": 4723736
+  },
+  {
+   "name": "merlin_expected_5.h5",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/merlin/expected/5.h5",
+   "sha256": "818dfc820c58be62f038376c470b3e442f3ad0ccbc5d57c4993ef3646b679482",
+   "bytes": 438264
+  },
+  {
+   "name": "merlin_expected_lp.h5",
+   "url": "https://raw.githubusercontent.com/kmnhan/erlabpy-data/5c9d8c643714d58d71017a8bdf28b05b7fb0e647/merlin/expected/lp.h5",
+   "sha256": "dd5fafcb270eca85736c58d36b7b73c2a75ffa7a59852bee688c4c85be8434a4",
+   "bytes": 1019417
+  },
+  {
+   "name": "GrIr_111_20230410_1.sp2",
+   "url": "https://raw.githubusercontent.com/arafune/arpes/2d202b4a481fe034b7e34cce6e7a253791ed21f1/src/arpes/example_data/GrIr_111_20230410_1.sp2",
+   "sha256": "1c564c9f61998aaa0d3198afb94d70312c0d471aa419c4529714a7611369ae19",
+   "bytes": 1532992
+  },
+  {
+   "name": "BLGr_K_cut.xy",
+   "url": "https://raw.githubusercontent.com/arafune/arpes/2d202b4a481fe034b7e34cce6e7a253791ed21f1/src/arpes/example_data/BLGr_K_cut.xy",
+   "sha256": "80585ca02394b9b62c09a35d7e8b2016c8b9cc781ed83ed682d2ab4923f53093",
+   "bytes": 248887
+  },
+  {
+   "name": "Phelix_cut.xy",
+   "url": "https://raw.githubusercontent.com/arafune/arpes/2d202b4a481fe034b7e34cce6e7a253791ed21f1/tests/resources/datasets/basic/Phelix_cut.xy",
+   "sha256": "4513a711e4bf9343e12a27c69fcb171b950f12b405ec317105a839bcdf47c465",
+   "bytes": 3460022
+  },
+  {
+   "name": "BLGr_GK_map.xy",
+   "url": "https://raw.githubusercontent.com/arafune/arpes/2d202b4a481fe034b7e34cce6e7a253791ed21f1/src/arpes/example_data/BLGr_GK_map.xy",
+   "sha256": "45d9693bc012f3aa01198c13ea1fb645b468d30de0ea19da31f1855e673d8cdb",
+   "bytes": 28693620
+  }
+ ]
+}

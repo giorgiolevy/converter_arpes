@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>converter_arpes</title>
+<style>
+  :root{--ink:#1c2330;--mut:#5d6675;--line:#dfe3ea;--bg:#fafbfc;--acc:#2f5fa7;--ok:#2e7d4f;--bad:#b3261e}
+  *{box-sizing:border-box} body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  h1{font-size:18px;margin:0} .sub{color:var(--mut);font-size:13px}
+  main{padding:16px 22px;max-width:1280px}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+  label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
+  select,input[type=text]{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:#fff;min-width:200px}
+  button{font:inherit;padding:6px 12px;border:1px solid var(--acc);background:#fff;color:var(--acc);border-radius:5px;cursor:pointer}
+  button.primary{background:var(--acc);color:#fff} button:disabled{opacity:.45;cursor:default}
+  #drop{border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;color:var(--mut);background:#fff;margin-bottom:12px}
+  #drop.over{border-color:var(--acc);color:var(--acc)}
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);font-size:13px}
+  th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top} th{background:#f2f4f7;font-weight:600}
+  td.n{font-variant-numeric:tabular-nums;white-space:nowrap} .err{color:var(--bad)} .ok{color:var(--ok)}
+  details summary{cursor:pointer;color:var(--acc)} details ul{margin:4px 0 0 16px;padding:0;color:var(--mut)}
+  canvas{display:block;border:1px solid var(--line);image-rendering:pixelated}
+  #log{margin-top:12px;font:12px Menlo,Consolas,monospace;white-space:pre-wrap;color:var(--mut);max-height:180px;overflow:auto}
+  .note{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><h1>converter_arpes</h1><span class="sub">Convert ARPES files into the simarpes HDF5 layout. Files are read in this browser; nothing is uploaded.</span></header>
+<main>
+  <div class="row">
+    <label>From
+      <select id="fmt">
+        <option value="auto">Detect from the file extension</option>
+        <option value="nexus">NeXus NXmpes (.nxs, .h5)</option>
+        <option value="scienta-igor">Scienta SES, Igor (.ibw, .pxt)</option>
+        <option value="specs-sp2">SPECS detector image (.sp2)</option>
+        <option value="specs-xy">SPECS Prodigy export (.xy)</option>
+      </select></label>
+    <label>To
+      <select id="target"><option value="simarpes">simarpes HDF5 layout (dataviewer, 3D Data Viewer)</option></select></label>
+    <label>Dataset DOI (optional)<input type="text" id="doi" placeholder="10.5281/zenodo..."></label>
+    <label>Licence (optional)<input type="text" id="license" placeholder="cc-by-4.0"></label>
+  </div>
+  <div id="drop">Drop files or a folder here, or
+    <button id="pickFiles">Choose files</button>
+    <button id="pickDir">Choose a folder</button>
+    <input type="file" id="files" multiple hidden>
+    <input type="file" id="dir" webkitdirectory multiple hidden>
+  </div>
+  <div class="row">
+    <button id="selAll" disabled>Select all</button>
+    <button id="selNone" disabled>Select none</button>
+    <button id="clear" disabled>Clear list</button>
+    <span style="flex:1"></span>
+    <label>Save as
+      <select id="saveMode">
+        <option value="auto">one file: download; several: folder if the browser allows, else zip</option>
+        <option value="zip">one zip</option>
+        <option value="each">separate downloads</option>
+      </select></label>
+    <button id="convert" class="primary" disabled>Convert selected</button>
+  </div>
+  <table id="tbl"><thead><tr><th></th><th>file</th><th>dataset</th><th>preview</th><th>shape</th><th>axes (first &rarr; last)</th><th>values</th><th>notes</th></tr></thead><tbody></tbody></table>
+  <p class="note">Values are written unchanged; axes are put in ascending order, energy as y (2D) or z (3D maps), as simarpes does. What a file does not state is assumed and listed under notes, and kept in the output's provenance. Formats and rules: README.md of github.com/giorgiolevy/converter_arpes.</p>
+  <div id="log"></div>
+</main>
+
+<script id="conv-core">
+/*@@CONV_CORE@@*/
+</script>
+<script id="simarpes-h5w">
+/*@@H5W@@*/
+</script>
+<script id="page">
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var items = [];          // {file, name, prep, desc, checked}
+  var h5wasmP = null;
+  function log(s, cls) { var d = document.createElement('div'); if (cls) d.className = cls; d.textContent = s; $('log').appendChild(d); $('log').scrollTop = 1e9; }
+  function loadH5wasm() {
+    if (!h5wasmP) h5wasmP = import('https://cdn.jsdelivr.net/npm/h5wasm@0.7.8/dist/esm/hdf5_hl.js').then(function (m) { return m.ready.then(function () { return m; }); });
+    return h5wasmP;
+  }
+  function fmtNum(x) { return Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(3) : (+x.toFixed(4)).toString(); }
+  function thumb(prep) {
+    var d = prep.data, sh = d.shape, ny = sh[sh.length - 2], nx = sh[sh.length - 1], img = new Float64Array(ny * nx);
+    var nz = sh.length === 3 ? sh[0] : 1;
+    for (var z = 0; z < nz; z++) for (var i = 0; i < ny * nx; i++) img[i] += d.values[z * ny * nx + i];
+    var sorted = Float64Array.from(img).sort(), lo = sorted[Math.floor(0.01 * (sorted.length - 1))], hi = sorted[Math.floor(0.995 * (sorted.length - 1))] || 1;
+    var W = 96, Hh = 64, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+    var ctx = c.getContext('2d'), im = ctx.createImageData(W, Hh);
+    for (var py = 0; py < Hh; py++) for (var px = 0; px < W; px++) {
+      var sy = Math.floor((Hh - 1 - py) / Hh * ny), sx = Math.floor(px / W * nx), v = (img[sy * nx + sx] - lo) / (hi - lo || 1);
+      var g = Math.max(0, Math.min(255, Math.round(255 * v))), k = 4 * (py * W + px);
+      im.data[k] = g; im.data[k + 1] = g; im.data[k + 2] = g; im.data[k + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0); return c;
+  }
+  function render() {
+    var tb = document.querySelector('#tbl tbody'); tb.innerHTML = '';
+    items.forEach(function (it, idx) {
+      var tr = document.createElement('tr');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.checked; cb.disabled = !!it.error;
+      cb.onchange = function () { it.checked = cb.checked; buttons(); };
+      var td0 = document.createElement('td'); td0.appendChild(cb); tr.appendChild(td0);
+      var add = function (html, cls) { var td = document.createElement('td'); if (cls) td.className = cls; if (html instanceof Node) td.appendChild(html); else td.innerHTML = html; tr.appendChild(td); };
+      var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+      add(esc(it.name));
+      if (it.error) { add('<span class="err">' + esc(it.error) + '</span>'); add(''); add(''); add(''); add(''); add(''); }
+      else {
+        var d = it.desc;
+        add(esc(d.title || d.id));
+        add(it.thumb || '');
+        add(d.shape.join(' &times; '), 'n');
+        add(d.axes.map(function (a) { return esc(a.label) + ' [' + esc(a.unit) + ']: ' + fmtNum(a.min) + ' &rarr; ' + fmtNum(a.max) + ' (' + a.n + ')'; }).join('<br>'), 'n');
+        add(esc(d.label));
+        var det = document.createElement('details'), sm = document.createElement('summary'); sm.textContent = d.notes.length ? d.notes.length + ' note' + (d.notes.length > 1 ? 's' : '') : 'none';
+        det.appendChild(sm); var ul = document.createElement('ul'); d.notes.forEach(function (n) { var li = document.createElement('li'); li.textContent = n; ul.appendChild(li); }); det.appendChild(ul);
+        add(det);
+      }
+      tb.appendChild(tr);
+    });
+    buttons();
+  }
+  function buttons() {
+    var any = items.length > 0, sel = items.filter(function (i) { return i.checked && !i.error; }).length;
+    $('selAll').disabled = $('selNone').disabled = $('clear').disabled = !any;
+    $('convert').disabled = !sel; $('convert').textContent = sel ? 'Convert selected (' + sel + ')' : 'Convert selected';
+  }
+  function readBytes(f) {
+    if (f.arrayBuffer) return f.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(new Uint8Array(r.result)); }; r.onerror = function () { rej(r.error); }; r.readAsArrayBuffer(f); });
+  }
+  function opts() { return { format: $('fmt').value, doi: $('doi').value.trim(), license: $('license').value.trim() }; }
+  async function addFiles(files) {
+    files = Array.from(files).filter(function (f) { return $('fmt').value !== 'auto' || ConvCore.detect(f.name); });
+    if (!files.length) { log('No file with a known extension (.nxs .h5 .ibw .pxt .sp2 .xy); choose the format under "From" to force one.'); return; }
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], name = f.webkitRelativePath || f.name;
+      try {
+        var bytes = await readBytes(f), o = opts();
+        if ((o.format === 'auto' ? ConvCore.detect(f.name) : o.format) === 'nexus') o.h5wasm = await loadH5wasm();
+        var preps = ConvCore.read(f.name, bytes, o);
+        preps.forEach(function (p) { items.push({ file: f, name: name, prep: p, desc: ConvCore.describe(p), checked: true, thumb: thumb(p) }); });
+        log('read ' + name + ': ' + preps.length + ' dataset' + (preps.length > 1 ? 's' : ''));
+      } catch (e) { items.push({ file: f, name: name, error: e.message, checked: false }); log('could not read ' + name + ': ' + e.message, 'err'); }
+      render();
+      await new Promise(function (r) { setTimeout(r, 0); });
+    }
+  }
+  /* store-only zip */
+  var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xffffffff; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function zip(files) {
+    var parts = [], central = [], off = 0, enc = { encode: function (str) { return new Uint8Array(unescape(encodeURIComponent(str)).split('').map(function (c) { return c.charCodeAt(0); })); } };
+    files.forEach(function (f) {
+      var nm = enc.encode(f.name), crc = crc32(f.bytes), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true);
+      h.setUint32(18, f.bytes.length, true); h.setUint32(22, f.bytes.length, true); h.setUint16(26, nm.length, true);
+      parts.push(new Uint8Array(h.buffer), nm, f.bytes);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true);
+      c.setUint32(20, f.bytes.length, true); c.setUint32(24, f.bytes.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nm);
+      off += 30 + nm.length + f.bytes.length;
+    });
+    var csize = central.reduce(function (s, p) { return s + p.length; }, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
+  }
+  function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+  function unique(name, used) { if (!used[name]) { used[name] = 1; return name; } var s = name.replace(/\.h5$/, ''), k = 2; while (used[s + '_' + k + '.h5']) k++; used[s + '_' + k + '.h5'] = 1; return s + '_' + k + '.h5'; }
+  async function convert() {
+    var sel = items.filter(function (i) { return i.checked && !i.error; }), out = [], used = {};
+    $('convert').disabled = true;
+    for (var i = 0; i < sel.length; i++) {
+      try { var r = ConvCore.write(sel[i].prep, sel[i].file.name, H5W); out.push({ name: unique(r.name, used), bytes: r.bytes }); }
+      catch (e) { log('could not write ' + sel[i].name + ': ' + e.message, 'err'); }
+      await new Promise(function (r2) { setTimeout(r2, 0); });
+    }
+    var mode = $('saveMode').value;
+    try {
+      if (out.length === 1 && mode !== 'zip') download(new Blob([out[0].bytes]), out[0].name);
+      else if (mode === 'each') out.forEach(function (f) { download(new Blob([f.bytes]), f.name); });
+      else if (mode === 'auto' && window.showDirectoryPicker) {
+        var dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+        for (var j = 0; j < out.length; j++) {
+          var fh = await dir.getFileHandle(out[j].name, { create: true }), w = await fh.createWritable();
+          await w.write(out[j].bytes); await w.close();
+        }
+      } else download(zip(out), 'converted_' + new Date().toISOString().slice(0, 10) + '.zip');
+      log('wrote ' + out.length + ' file' + (out.length > 1 ? 's' : ''), 'ok');
+    } catch (e) { log('not saved: ' + e.message, 'err'); }
+    buttons();
+  }
+  $('pickFiles').onclick = function () { $('files').click(); };
+  $('pickDir').onclick = function () { $('dir').click(); };
+  $('files').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
+  $('dir').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
+  $('selAll').onclick = function () { items.forEach(function (i) { if (!i.error) i.checked = true; }); render(); };
+  $('selNone').onclick = function () { items.forEach(function (i) { i.checked = false; }); render(); };
+  $('clear').onclick = function () { items = []; render(); $('log').textContent = ''; };
+  $('convert').onclick = convert;
+  var drop = $('drop');
+  drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = function () { drop.classList.remove('over'); };
+  drop.ondrop = async function (e) {
+    e.preventDefault(); drop.classList.remove('over');
+    var files = [], entries = Array.from(e.dataTransfer.items || []).map(function (i) { return i.webkitGetAsEntry && i.webkitGetAsEntry(); }).filter(Boolean);
+    async function walk(en, path) {
+      if (en.isFile) await new Promise(function (r) { en.file(function (f) { try { Object.defineProperty(f, 'webkitRelativePath', { value: path + f.name }); } catch (x) { /* read-only */ } files.push(f); r(); }, r); });
+      else if (en.isDirectory) { var rd = en.createReader(), batch; do { batch = await new Promise(function (r) { rd.readEntries(r, function () { r([]); }); }); for (var b = 0; b < batch.length; b++) await walk(batch[b], path + en.name + '/'); } while (batch.length); }
+    }
+    if (entries.length) { for (var k = 0; k < entries.length; k++) await walk(entries[k], ''); } else files = Array.from(e.dataTransfer.files);
+    addFiles(files);
+  };
+  render();
+})();
+</script>
+</body>
+</html>

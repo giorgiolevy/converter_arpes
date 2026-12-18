@@ -1,0 +1,7 @@
+tests/node_modules/
+tests/package*.json
+tests/.fixtures/
+tests/.out*/
+__pycache__/
+*.pyc
+tests/.out_zip.zip
